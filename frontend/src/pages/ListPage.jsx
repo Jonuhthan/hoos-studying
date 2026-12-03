@@ -83,7 +83,7 @@ export default function ListPage() {
                 <div className="flex flex-col items-end justify-between">
                   <div className="text-right">
                     <p className="text-2xl font-bold text-orange">★ {showScore(spot.avg_rating)}</p>
-                    <p className="text-sm text-gray-500">{spot.num_reviews} reviews</p>
+                    <p className="text-sm text-gray-500">{spot.num_reviews} review{spot.num_reviews === 1 ? "" : "s"}</p>
                   </div>
                   <Link to={`/spots/${spot.spot_id}`}
                     className="rounded-lg bg-blue-50 px-8 py-2 font-bold text-navy">View spot</Link>

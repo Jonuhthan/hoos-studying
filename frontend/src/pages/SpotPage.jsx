@@ -30,7 +30,7 @@ export default function SpotPage() {
         <div className="mb-2 flex items-center gap-2">
           <Stars value={avg.avg_rating} />
           <span className="text-lg font-bold">{showScore(avg.avg_rating)}</span>
-          <span className="text-gray-500">({avg.num_reviews} reviews)</span>
+          <span className="text-gray-500">({avg.num_reviews} review{avg.num_reviews === 1 ? "" : "s"})</span>
         </div>
         <ScoreLine outlets={avg.avg_outlets} wifi={avg.avg_wifi} comfort={avg.avg_comfort}
           space={avg.avg_space} quiet={avg.avg_quiet} />

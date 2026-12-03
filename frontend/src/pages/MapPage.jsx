@@ -46,7 +46,7 @@ export default function MapPage() {
                   <Stars value={spot.avg_rating} />
                   <span className="font-bold">{showScore(spot.avg_rating)}</span>
                 </div>
-                <p className="text-sm text-gray-600">{spot.num_reviews} reviews</p>
+                <p className="text-sm text-gray-600">{spot.num_reviews} review{spot.num_reviews === 1 ? "" : "s"}</p>
               </Link>
             );
           })}
@@ -65,7 +65,7 @@ export default function MapPage() {
               pathOptions={{ color: "#0f5296", fillColor: "#e8923a", fillOpacity: 0.9 }}>
               <Popup>
                 <p className="font-bold">{spot.name}</p>
-                <p>★ {showScore(spot.avg_rating)} · {spot.num_reviews} reviews</p>
+                <p>★ {showScore(spot.avg_rating)} · {spot.num_reviews} review{spot.num_reviews === 1 ? "" : "s"}</p>
                 <Link to={`/spots/${spot.spot_id}`}>View spot</Link>
               </Popup>
             </CircleMarker>

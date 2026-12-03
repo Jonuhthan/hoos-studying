@@ -21,7 +21,7 @@ async function get(path, mockFallback) {
   try {
     return await request(path);
   } catch (err) {
-    console.warn(`backend unavailable for ${path}, using mock data`, err);
+    console.warn(`backend unavailable for ${path}, using mock data (${err.message})`);
     return mockFallback();
   }
 }
