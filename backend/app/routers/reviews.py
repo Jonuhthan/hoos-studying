@@ -1,0 +1,167 @@
+# endpoints for reviews, plus their photos, reactions, and comments
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import text
+
+from app.auth import get_current_user
+from app.database import get_db, to_dict, to_dicts
+from app.schemas import CommentCreate, Reaction, ReviewCreate, ReviewScores
+
+router = APIRouter(tags=["reviews"])
+
+
+@router.get("/reviews/latest")
+def latest_reviews(limit: int = 3, db=Depends(get_db)):
+    # home page sidebar: newest reviews first
+    return to_dicts(db.execute(text("""
+        SELECT r.review_id, r.username, r.spot_id, s.name AS spot_name, r.text_body, r.created_at,
+               ROUND((r.wifi_score + r.outlet_score + r.comfort_score
+                      + r.quietness_score + r.spaciousness_score) / 5, 1) AS overall_rating
+        FROM Review r
+        JOIN All_Spots s ON r.spot_id = s.spot_id
+        ORDER BY r.created_at DESC
+        LIMIT :limit
+    """), {"limit": limit}))
+
+
+@router.get("/reviews/{review_id}")
+def get_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
+    # review page: scores, text, thumbs counts, photos, and comments
+    review = to_dict(db.execute(text("""
+        SELECT r.review_id, r.username, r.spot_id, s.name AS spot_name,
+               s.building_name, s.room_number, s.floor,
+               r.wifi_score, r.outlet_score, r.comfort_score, r.quietness_score, r.spaciousness_score,
+               r.text_body, r.created_at,
+               SUM(CASE WHEN e.is_positive = TRUE  THEN 1 ELSE 0 END) AS num_up,
+               SUM(CASE WHEN e.is_positive = FALSE THEN 1 ELSE 0 END) AS num_down
+        FROM Review r
+        JOIN All_Spots s ON r.spot_id = s.spot_id
+        LEFT JOIN Review_Endorsement e ON r.review_id = e.review_id
+        WHERE r.review_id = :id
+        GROUP BY r.review_id, s.name, s.building_name, s.room_number, s.floor
+    """), {"id": review_id}))
+    if review is None:
+        raise HTTPException(404, "review not found")
+
+    # the logged-in user's own reaction, if any
+    mine = to_dict(db.execute(text("""
+        SELECT is_positive FROM Review_Endorsement
+        WHERE username = :user AND review_id = :id
+    """), {"user": user, "id": review_id}))
+    review["my_reaction"] = None if mine is None else bool(mine["is_positive"])
+
+    # photos and comments with their thumbs counts
+    review["photos"] = to_dicts(db.execute(text(
+        "SELECT photo_id, filepath FROM Photo WHERE review_id = :id"
+    ), {"id": review_id}))
+    review["comments"] = to_dicts(db.execute(text("""
+        SELECT c.comment_num, c.username, c.text_body, c.created_at,
+               SUM(CASE WHEN e.is_positive = TRUE  THEN 1 ELSE 0 END) AS num_up,
+               SUM(CASE WHEN e.is_positive = FALSE THEN 1 ELSE 0 END) AS num_down
+        FROM Comment c
+        LEFT JOIN Comment_Endorsement e
+               ON c.review_id = e.review_id AND c.comment_num = e.comment_num
+        WHERE c.review_id = :id
+        GROUP BY c.review_id, c.comment_num
+        ORDER BY c.comment_num
+    """), {"id": review_id}))
+    return review
+
+
+@router.post("/reviews", status_code=201)
+def create_review(body: ReviewCreate, user=Depends(get_current_user), db=Depends(get_db)):
+    # find the indoor spot for this building + room, or make one
+    spot = to_dict(db.execute(text("""
+        SELECT spot_id FROM Indoor_Spot
+        WHERE building_id = :building_id AND room_number = :room_number
+    """), {"building_id": body.building_id, "room_number": body.room_number}))
+
+    if spot is None:
+        # both spot tables share one id range, so take the next id across both
+        next_id = db.execute(text("SELECT COALESCE(MAX(spot_id), 0) + 1 FROM All_Spots")).scalar()
+        db.execute(text("""
+            INSERT INTO Indoor_Spot (spot_id, name, building_id, room_number)
+            VALUES (:spot_id, :name, :building_id, :room_number)
+        """), {"spot_id": next_id, "name": body.spot_name,
+               "building_id": body.building_id, "room_number": body.room_number})
+        spot_id = next_id
+    else:
+        spot_id = spot["spot_id"]
+
+    # add the review itself; review_id and created_at are automatic
+    result = db.execute(text("""
+        INSERT INTO Review (username, spot_id, wifi_score, outlet_score, comfort_score,
+                            quietness_score, spaciousness_score, text_body)
+        VALUES (:user, :spot_id, :wifi_score, :outlet_score, :comfort_score,
+                :quietness_score, :spaciousness_score, :text_body)
+    """), {"user": user, "spot_id": spot_id, **body.model_dump(exclude={"building_id", "room_number", "spot_name"})})
+    return {"review_id": result.lastrowid, "spot_id": spot_id}
+
+
+@router.put("/reviews/{review_id}")
+def update_review(review_id: int, body: ReviewScores, user=Depends(get_current_user), db=Depends(get_db)):
+    # edit page: change scores and text. username check = only your own review
+    result = db.execute(text("""
+        UPDATE Review
+        SET wifi_score = :wifi_score, outlet_score = :outlet_score, comfort_score = :comfort_score,
+            quietness_score = :quietness_score, spaciousness_score = :spaciousness_score,
+            text_body = :text_body
+        WHERE review_id = :id AND username = :user
+    """), {"id": review_id, "user": user, **body.model_dump()})
+    if result.rowcount == 0:
+        raise HTTPException(404, "review not found or not yours")
+    return {"ok": True}
+
+
+@router.delete("/reviews/{review_id}")
+def delete_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
+    # my reviews page: delete. cascades to photos, comments, and reactions
+    result = db.execute(text(
+        "DELETE FROM Review WHERE review_id = :id AND username = :user"
+    ), {"id": review_id, "user": user})
+    if result.rowcount == 0:
+        raise HTTPException(404, "review not found or not yours")
+    return {"ok": True}
+
+
+@router.delete("/photos/{photo_id}")
+def delete_photo(photo_id: int, user=Depends(get_current_user), db=Depends(get_db)):
+    # edit page: remove one photo. the join makes sure the review is yours.
+    # todo: also delete the file from the cloud storage bucket
+    result = db.execute(text("""
+        DELETE p FROM Photo p
+        JOIN Review r ON p.review_id = r.review_id
+        WHERE p.photo_id = :id AND r.username = :user
+    """), {"id": photo_id, "user": user})
+    if result.rowcount == 0:
+        raise HTTPException(404, "photo not found or not yours")
+    return {"ok": True}
+
+
+@router.put("/reviews/{review_id}/reaction")
+def set_reaction(review_id: int, body: Reaction, user=Depends(get_current_user), db=Depends(get_db)):
+    # thumbs up/down: insert, or flip it if one already exists
+    db.execute(text("""
+        INSERT INTO Review_Endorsement (username, review_id, is_positive)
+        VALUES (:user, :id, :is_positive)
+        ON DUPLICATE KEY UPDATE is_positive = :is_positive
+    """), {"user": user, "id": review_id, "is_positive": body.is_positive})
+    return {"ok": True}
+
+
+@router.delete("/reviews/{review_id}/reaction")
+def remove_reaction(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
+    # take back your thumbs up/down
+    db.execute(text("""
+        DELETE FROM Review_Endorsement WHERE username = :user AND review_id = :id
+    """), {"user": user, "id": review_id})
+    return {"ok": True}
+
+
+@router.post("/reviews/{review_id}/comments", status_code=201)
+def add_comment(review_id: int, body: CommentCreate, user=Depends(get_current_user), db=Depends(get_db)):
+    # comment_num is filled in by the trg_comment_number trigger
+    db.execute(text("""
+        INSERT INTO Comment (review_id, username, text_body)
+        VALUES (:id, :user, :text_body)
+    """), {"id": review_id, "user": user, "text_body": body.text_body})
+    return {"ok": True}
