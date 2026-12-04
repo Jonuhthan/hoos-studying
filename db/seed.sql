@@ -249,8 +249,8 @@ INSERT INTO Indoor_Spot (spot_id, name, building_id, room_number) VALUES
 INSERT INTO Outdoor_Spot (spot_id, name, latitude, longitude) VALUES
 (6, 'The Lawn', 38.035500, -78.503400),
 (57, 'Field behind Contemplative Commons', 38.035945, -78.509736),
-(58, 'Bench outside of Dell', 38.034939, -78.509924),
-(59, 'Darden Courtyard Tables', 38.032998, -78.510024);
+(58, 'Field outside Nau Hall', 38.031552, -78.505008),
+(59, 'Thorton Courtyard Tables', 38.033540, -78.509507);
 
 -- reviews. created_at is set relative to now so "latest reviews" looks fresh
 INSERT INTO Review (review_id, username, spot_id, wifi_score, outlet_score, comfort_score,
