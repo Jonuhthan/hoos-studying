@@ -74,8 +74,8 @@ SET DEFAULT ROLE 'app'       TO 'hoos_app'@'%';
 
 
 -- uncomment to view privileges/check result
-SHOW GRANTS FOR 'app';
-SHOW GRANTS FOR 'developer';
-SHOW GRANTS FOR 'andrey'@'%';
-SHOW GRANTS FOR 'jonathan'@'%';
-SHOW GRANTS FOR 'hoos_app'@'%';
+-- SHOW GRANTS FOR 'app';
+-- SHOW GRANTS FOR 'developer';
+-- SHOW GRANTS FOR 'andrey'@'%';
+-- SHOW GRANTS FOR 'jonathan'@'%';
+-- SHOW GRANTS FOR 'hoos_app'@'%';
