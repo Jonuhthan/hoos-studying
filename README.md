@@ -5,7 +5,7 @@ A platform for UVA students to rank, pin, and map study spots around grounds. Th
 ## Repo Structure
 
 - `frontend/` is the React app that was made with Vite, TailwindCSS for styling, and Leaflet for the map. Because our db has not yet been connected, some data is currently mocked.
-- `backend/` is the FastAPI app with API endpoints that run plain SQL queries through SQLAlchemy to match the queries we specified in milestone 2.
+- `backend/` is the FastAPI app with API endpoints that use SQLAlchemy to execute the queries we specified in milestone 2.
 - `db/` holds the MySQL scripts to create, populate, and interact with our db that we plan to host on Google GCP.
 
 ## Running locally
