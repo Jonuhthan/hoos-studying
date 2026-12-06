@@ -35,7 +35,13 @@ export default function SpotPage() {
         <ScoreLine outlets={avg.avg_outlets} wifi={avg.avg_wifi} comfort={avg.avg_comfort}
           space={avg.avg_space} quiet={avg.avg_quiet} />
 
-        <h2 className="mb-3 mt-8 text-2xl">Reviews</h2>
+        <div className="mb-3 mt-8 flex items-center justify-between">
+          <h2 className="text-2xl">Reviews</h2>
+          <Link to={`/reviews/new?spot=${spot.spot_id}`}
+            className="rounded-lg bg-orange px-4 py-2 font-bold text-white">
+            Write a review
+          </Link>
+        </div>
         <div className="space-y-4">
           {spot.reviews.map((r) => (
             <Link key={r.review_id} to={`/reviews/${r.review_id}`}
