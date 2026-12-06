@@ -1,6 +1,4 @@
 // every call to the fastapi backend goes through this file
-import * as mock from "./mockData.js";
-
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 // placeholder until google oauth: the backend also treats everyone as this user
@@ -16,32 +14,23 @@ async function request(path, options = {}) {
   return res.json();
 }
 
-// reads: try the backend, and if it's down (or has no db yet) use mock data instead
-async function get(path, mockFallback) {
-  try {
-    return await request(path);
-  } catch (err) {
-    console.warn(`backend unavailable for ${path}, using mock data (${err.message})`);
-    return mockFallback();
-  }
-}
+// reads
+const get = (path) => request(path);
 
-// writes: these need the real backend, so errors are passed to the page
+// writes
 function send(method, path, body) {
   return request(path, { method, body: body && JSON.stringify(body) });
 }
 
 // ---- spots ----
-export const getSpots = (filters = {}) =>
-  get(`/spots?${new URLSearchParams(filters)}`, () => mock.getSpots(filters));
-export const getSpot = (spotId) => get(`/spots/${spotId}`, () => mock.getSpot(spotId));
-export const getBuildings = () => get("/buildings", mock.getBuildings);
-export const getRooms = (buildingId) =>
-  get(`/buildings/${buildingId}/rooms`, () => mock.getRooms(buildingId));
+export const getSpots = (filters = {}) => get(`/spots?${new URLSearchParams(filters)}`);
+export const getSpot = (spotId) => get(`/spots/${spotId}`);
+export const getBuildings = () => get("/buildings");
+export const getRooms = (buildingId) => get(`/buildings/${buildingId}/rooms`);
 
 // ---- reviews ----
-export const getLatestReviews = () => get("/reviews/latest", mock.getLatestReviews);
-export const getReview = (reviewId) => get(`/reviews/${reviewId}`, () => mock.getReview(reviewId));
+export const getLatestReviews = () => get("/reviews/latest");
+export const getReview = (reviewId) => get(`/reviews/${reviewId}`);
 export const createReview = (review) => send("POST", "/reviews", review);
 export const updateReview = (reviewId, review) => send("PUT", `/reviews/${reviewId}`, review);
 export const deleteReview = (reviewId) => send("DELETE", `/reviews/${reviewId}`);
@@ -53,6 +42,6 @@ export const addComment = (reviewId, text) =>
   send("POST", `/reviews/${reviewId}/comments`, { text_body: text });
 
 // ---- logged-in user ----
-export const getProfile = () => get("/me", mock.getProfile);
+export const getProfile = () => get("/me");
 export const updateProfile = (profile) => send("PUT", "/me", profile);
-export const getMyReviews = () => get("/me/reviews", mock.getMyReviews);
+export const getMyReviews = () => get("/me/reviews");
