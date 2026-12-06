@@ -1,0 +1,6 @@
+# keep local secrets and junk out of the container
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc

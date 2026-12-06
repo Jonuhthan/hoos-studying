@@ -1,0 +1,4 @@
+# the container installs and builds its own copies
+node_modules/
+dist/
+.env
