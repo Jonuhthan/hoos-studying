@@ -59,4 +59,5 @@ export const addComment = (reviewId, text) =>
 // ---- logged-in user ----
 export const getProfile = () => get("/me");
 export const updateProfile = (profile) => send("PUT", "/me", profile);
+export const deleteAccount = () => send("DELETE", "/me");
 export const getMyReviews = () => get("/me/reviews");
