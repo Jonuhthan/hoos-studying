@@ -1,8 +1,12 @@
-// create a review (/reviews/new) or edit one (/reviews/:id/edit) with the same form
+// creating a review (/reviews/new) or editing one (/reviews/:id/edit) should use the same form
+// the url determines which version of the form we are accessing:
+//   /reviews/new?spot=ID          review a spot that already exists
+//   /reviews/new?lat=..&lng=..    new outdoor spot from a pin dropped on the map
+//   /reviews/new                  indoor spot: pick a building and room
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  createReview, deletePhoto, getBuildings, getReview, getRooms, updateReview,
+  createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview,
 } from "../api.js";
 import StarInput from "../components/StarInput.jsx";
 
@@ -20,6 +24,11 @@ export default function ReviewFormPage() {
   const { reviewId } = useParams(); // only set when editing
   const isEditing = Boolean(reviewId);
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const existingSpotId = params.get("spot");
+  const pinLat = params.get("lat");
+  const pinLng = params.get("lng");
+  const mode = isEditing ? "edit" : existingSpotId ? "existing" : pinLat && pinLng ? "outdoor" : "indoor";
 
   const [scores, setScores] = useState(EMPTY_SCORES);
   const [text, setText] = useState("");
@@ -29,15 +38,17 @@ export default function ReviewFormPage() {
   const [buildingId, setBuildingId] = useState("");
   const [roomNumber, setRoomNumber] = useState("");
   const [spotName, setSpotName] = useState("");
-  // edit only: the review's title and saved photos
+  // edit / existing spot: the title shown instead of the location inputs
   const [title, setTitle] = useState("");
+  // edit only: the review's saved photos
   const [photos, setPhotos] = useState([]);
   // new files picked by the user (not uploaded anywhere yet)
   const [newFiles, setNewFiles] = useState([]);
 
-  // editing: fill the form with the existing review. creating: load buildings
+  // editing: fill the form with the existing review. existing spot: show its name.
+  // indoor: load buildings. outdoor needs nothing (the pin's coordinates are in the url)
   useEffect(() => {
-    if (isEditing) {
+    if (mode === "edit") {
       getReview(reviewId).then((r) => {
         setTitle(`${r.spot_name} ${r.room_number ?? ""}`);
         setScores({
@@ -47,10 +58,12 @@ export default function ReviewFormPage() {
         setText(r.text_body ?? "");
         setPhotos(r.photos);
       });
-    } else {
+    } else if (mode === "existing") {
+      getSpot(existingSpotId).then((s) => setTitle(s.name));
+    } else if (mode === "indoor") {
       getBuildings().then(setBuildings);
     }
-  }, [reviewId]);
+  }, [mode, reviewId, existingSpotId]);
 
   // when a building is picked, load its rooms
   useEffect(() => {
@@ -67,10 +80,13 @@ export default function ReviewFormPage() {
         await updateReview(reviewId, { ...scores, text_body: text });
         navigate(`/reviews/${reviewId}`);
       } else {
-        const { review_id } = await createReview({
-          ...scores, text_body: text,
-          building_id: Number(buildingId), room_number: roomNumber, spot_name: spotName,
-        });
+        // where the review is: exactly one of these, matching ReviewCreate on the backend
+        const location = {
+          existing: { spot_id: Number(existingSpotId) },
+          outdoor: { spot_name: spotName, latitude: Number(pinLat), longitude: Number(pinLng) },
+          indoor: { spot_name: spotName, building_id: Number(buildingId), room_number: roomNumber },
+        }[mode];
+        const { review_id } = await createReview({ ...scores, text_body: text, ...location });
         // todo: upload newFiles to cloud storage, then save their paths in the photo table
         navigate(`/reviews/${review_id}`);
       }
@@ -97,9 +113,20 @@ export default function ReviewFormPage() {
     <form onSubmit={handleSubmit} className="grid gap-10 md:grid-cols-2">
       {/* left: location, scores, description */}
       <section className="space-y-4">
-        {isEditing ? (
-          <h1 className={inputClass}>{title}</h1>
-        ) : (
+        {(mode === "edit" || mode === "existing") && <h1 className={inputClass}>{title}</h1>}
+
+        {mode === "outdoor" && (
+          <>
+            <input required value={spotName} onChange={(e) => setSpotName(e.target.value)}
+              placeholder="Enter location title…" className={`${inputClass} italic`} />
+            <p className="text-gray-600">
+              Outdoor spot · {Number(pinLat).toFixed(4)}, {Number(pinLng).toFixed(4)} ·{" "}
+              <Link to="/" className="text-orange underline">Change location</Link>
+            </p>
+          </>
+        )}
+
+        {mode === "indoor" && (
           <>
             <input required value={spotName} onChange={(e) => setSpotName(e.target.value)}
               placeholder="Enter location title…" className={`${inputClass} italic`} />
@@ -115,6 +142,9 @@ export default function ReviewFormPage() {
                 ))}
               </select>
             </div>
+            <p className="text-sm text-gray-600">
+              Studying outside? <Link to="/" className="text-orange underline">Drop a pin on the map</Link> instead.
+            </p>
           </>
         )}
 
