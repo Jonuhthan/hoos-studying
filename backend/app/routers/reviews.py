@@ -1,10 +1,11 @@
 # endpoints for reviews, plus their photos, reactions, and comments
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import text
 
 from app.auth import get_current_user
 from app.database import get_db, to_dict, to_dicts
 from app.schemas import CommentCreate, Reaction, ReviewCreate, ReviewScores
+from app.photos import ALLOWED_TYPES, MAX_BYTES, MAX_PER_REVIEW, delete_photo_files, save_photo
 
 router = APIRouter(tags=["reviews"])
 
