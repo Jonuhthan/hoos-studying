@@ -34,6 +34,13 @@ def update_profile(body: ProfileUpdate, user=Depends(get_current_user), db=Depen
     return {"ok": True}
 
 
+@router.delete("")
+def delete_account(user=Depends(get_current_user), db=Depends(get_db)):
+    # the foreign keys cascade, so their reviews, comments, and reactions go too
+    db.execute(text("DELETE FROM User WHERE username = :user"), {"user": user})
+    return {"ok": True}
+
+
 @router.get("/reviews")
 def my_reviews(user=Depends(get_current_user), db=Depends(get_db)):
     # my reviews page: newest first, with the first photo as a thumbnail

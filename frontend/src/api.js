@@ -1,15 +1,30 @@
 // every call to the fastapi backend goes through this file
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// placeholder until google oauth: the backend also treats everyone as this user
-export const CURRENT_USER = "ahoosman";
+// google sign-in token, kept in localStorage so a refresh doesn't sign you out
+let token = localStorage.getItem("token");
+let onSignedOut = () => {};
+
+export function setToken(newToken) {
+  token = newToken;
+  if (newToken) localStorage.setItem("token", newToken);
+  else localStorage.removeItem("token");
+}
+
+// lets the auth context know when the backend rejects an expired token
+export const handleSignedOut = (callback) => { onSignedOut = callback; };
+export const isSignedIn = () => Boolean(token);
 
 // sends a request and returns the json, or throws if the server says no
 async function request(path, options = {}) {
   const res = await fetch(API_URL + path, {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
     ...options,
   });
+  if (res.status === 401 && token) {
+    setToken(null);
+    onSignedOut();
+  }
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return res.json();
 }
@@ -44,4 +59,5 @@ export const addComment = (reviewId, text) =>
 // ---- logged-in user ----
 export const getProfile = () => get("/me");
 export const updateProfile = (profile) => send("PUT", "/me", profile);
+export const deleteAccount = () => send("DELETE", "/me");
 export const getMyReviews = () => get("/me/reviews");

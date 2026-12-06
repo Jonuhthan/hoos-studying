@@ -1,7 +1,8 @@
 // one review: scores, text, photos, thumbs up/down, and comments
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CURRENT_USER, addComment, getReview, removeReaction, setReaction } from "../api.js";
+import { addComment, getReview, removeReaction, setReaction } from "../api.js";
+import { useAuth } from "../auth.jsx";
 import { timeAgo } from "../utils.js";
 import Stars from "../components/Stars.jsx";
 import Avatar from "../components/Avatar.jsx";
@@ -9,12 +10,14 @@ import PhotoTile from "../components/PhotoTile.jsx";
 
 export default function ReviewPage() {
   const { reviewId } = useParams();
+  const { user } = useAuth();
   const [review, setReview] = useState(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [newComment, setNewComment] = useState("");
 
+  // reloads on sign in or out so my_reaction matches whoever is signed in
   const load = () => getReview(reviewId).then(setReview);
-  useEffect(() => { load(); }, [reviewId]);
+  useEffect(() => { load(); }, [reviewId, user]);
 
   // clicking the thumb you already picked removes it; otherwise sets/flips it
   async function react(isPositive) {
@@ -57,7 +60,7 @@ export default function ReviewPage() {
           <Link to={`/spots/${review.spot_id}`} className="text-3xl hover:underline">
             {review.spot_name} {review.room_number}
           </Link>
-          {review.username === CURRENT_USER && (
+          {review.username === user?.username && (
             <Link to={`/reviews/${review.review_id}/edit`} title="Edit review" className="text-2xl">✏️</Link>
           )}
         </div>
@@ -78,10 +81,12 @@ export default function ReviewPage() {
       {/* right: reactions, photos, comments */}
       <section>
         <div className="flex justify-end gap-4 text-xl">
-          <button onClick={() => react(true)} className={review.my_reaction === true ? "font-bold text-navy" : ""}>
+          <button disabled={!user} title={user ? "" : "Sign in to react"} onClick={() => react(true)}
+            className={review.my_reaction === true ? "font-bold text-navy" : ""}>
             👍 {review.num_up}
           </button>
-          <button onClick={() => react(false)} className={review.my_reaction === false ? "font-bold text-navy" : ""}>
+          <button disabled={!user} title={user ? "" : "Sign in to react"} onClick={() => react(false)}
+            className={review.my_reaction === false ? "font-bold text-navy" : ""}>
             👎 {review.num_down}
           </button>
         </div>
@@ -113,11 +118,15 @@ export default function ReviewPage() {
             </div>
           ))}
         </div>
-        <form onSubmit={submitComment} className="mt-3 flex gap-2">
-          <input value={newComment} onChange={(e) => setNewComment(e.target.value)} required
-            placeholder="Add a comment..." className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2" />
-          <button className="rounded-lg bg-navy px-4 font-bold text-white">Post</button>
-        </form>
+        {user ? (
+          <form onSubmit={submitComment} className="mt-3 flex gap-2">
+            <input value={newComment} onChange={(e) => setNewComment(e.target.value)} required
+              placeholder="Add a comment..." className="flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2" />
+            <button className="rounded-lg bg-navy px-4 font-bold text-white">Post</button>
+          </form>
+        ) : (
+          <p className="mt-3 text-gray-500">Sign in to comment.</p>
+        )}
       </section>
     </div>
   );
