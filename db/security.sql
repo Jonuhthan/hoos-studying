@@ -2,22 +2,26 @@
 -- it is meant to be run after applying our schema.sql file and before the seed.sql file
 -- schema.sql --> security.sql --> seed.sql
 --
--- all of our accounts were created in the GCP console:
+-- our accounts:
 --   root      admin account, has cloudsqlsuperuser and is only used for administration
---   andrey    developer account
---   jonathan  developer account
---   hoos_app  the fastapi backend account. every request made from our backend only reaches the database
---             through the app as this user
--- 
+--   andrey    developer account (created in the GCP console)
+--   jonathan  developer account (created in the GCP console)
+--   hoos_app  fastapi backend account funnels every request to the db as this user;
+--             it was created below with sql instead of the console because every console-made user was automatically given cloudsqlsuperuser
+--
+-- cloud sql studio was giving us a hard time running this as root, so run as either andrey or jonathan
+--
 -- for our project, we opted for role-based access control (RBAC) because our accounts fall into a few fixed job types (developer, application, auditor), and
 -- if we wanted to pivot (ex. getting a new teammate/developer), we already have pre-defined roles to assign to them
 
 USE `studyspot-db`;
 
-CREATE ROLE IF NOT EXISTS 'developer', 'app', 'readonly';
+-- turn on every role we've been granted (including cloudsqlsuperuser) for this session so we have the privileges to create roles and users
+SET ROLE ALL;
 
--- start fresh in case there were existing privileges
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'developer', 'app', 'readonly';
+-- start fresh: dropping and recreating the roles clears any old privileges
+DROP ROLE IF EXISTS 'developer', 'app', 'readonly';
+CREATE ROLE 'developer', 'app', 'readonly';
 
 
 -- developers get full control of this one database and no grant option (unlike in discretionary access control) to give others privileges
@@ -62,20 +66,24 @@ GRANT UPDATE (first_name, last_name, graduation_year, student_status)
     ON `studyspot-db`.User TO 'app';
 
 
+-- the app account is created here with sql so it starts with no privileges at all
+-- and only ever gets the app role (no cloudsqlsuperuser)
+
+-- 'PASSWORD' needs to be changed and is a placeholder for an actual password for this user
+CREATE USER IF NOT EXISTS 'hoos_app'@'%' IDENTIFIED BY 'PASSWORD';
+
 -- give each account its role
 GRANT 'developer' TO 'andrey'@'%', 'jonathan'@'%';
 GRANT 'app'       TO 'hoos_app'@'%';
 
-REVOKE IF EXISTS 'cloudsqlsuperuser'@'%' FROM 'andrey'@'%', 'jonathan'@'%', 'hoos_app'@'%';
-
 -- roles are only active once set as a default role
-SET DEFAULT ROLE 'developer' TO 'andrey'@'%', 'jonathan'@'%';
-SET DEFAULT ROLE 'app'       TO 'hoos_app'@'%';
+-- developers keep all their roles active (developer + cloudsqlsuperuser) since they also administer
+-- the database. setting only 'developer' here would switch off their admin privileges at login
+SET DEFAULT ROLE ALL   TO 'andrey'@'%', 'jonathan'@'%';
+SET DEFAULT ROLE 'app' TO 'hoos_app'@'%';
 
 
--- uncomment to view privileges/check result
--- SHOW GRANTS FOR 'app';
--- SHOW GRANTS FOR 'developer';
--- SHOW GRANTS FOR 'andrey'@'%';
--- SHOW GRANTS FOR 'jonathan'@'%';
--- SHOW GRANTS FOR 'hoos_app'@'%';
+-- to check the result, log in as hoos_app and run:
+--   SHOW GRANTS;                 -- should list only USAGE and the app role
+--   SELECT password FROM User;   -- should be denied (column-level privilege)
+-- (SHOW GRANTS FOR another account doesn't work on cloud sql, since it reads the locked mysql.user table)
