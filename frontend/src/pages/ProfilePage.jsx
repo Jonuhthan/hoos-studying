@@ -1,17 +1,19 @@
 // view and edit the logged-in user's account info
 import { useEffect, useState } from "react";
-import { getProfile, updateProfile } from "../api.js";
+import { updateProfile } from "../api.js";
+import { useAuth } from "../auth.jsx";
+import { SignInPrompt } from "../components/SignIn.jsx";
 
 // must match the chk_student_status constraint on the user table
 const STATUSES = ["Undergraduate", "Graduate", "Alumni", "Faculty"];
 
 export default function ProfilePage() {
+  const { user, loading, reloadUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    getProfile().then(setProfile);
-  }, []);
+  // the signed-in user is already loaded from /me, so start the form from it
+  useEffect(() => { setProfile(user); }, [user]);
 
   // updates one field of the profile object
   const set = (field) => (e) => setProfile({ ...profile, [field]: e.target.value });
@@ -26,11 +28,13 @@ export default function ProfilePage() {
         graduation_year: profile.graduation_year ? Number(profile.graduation_year) : null,
       });
       setMessage("Saved!");
+      reloadUser();
     } catch (err) {
       setMessage("Couldn't save (is the backend running?)");
     }
   }
 
+  if (!user) return loading ? <p>Loading...</p> : <SignInPrompt action="see your profile" />;
   if (!profile) return <p>Loading...</p>;
 
   const inputClass = "w-full border border-gray-600 bg-gray-50 px-3 py-2";

@@ -1,16 +1,19 @@
 // the logged-in user's reviews, with edit and delete buttons
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { CURRENT_USER, deleteReview, getMyReviews } from "../api.js";
+import { deleteReview, getMyReviews } from "../api.js";
+import { useAuth } from "../auth.jsx";
 import ScoreLine from "../components/ScoreLine.jsx";
 import PhotoTile from "../components/PhotoTile.jsx";
+import { SignInPrompt } from "../components/SignIn.jsx";
 
 export default function MyReviewsPage() {
+  const { user, loading } = useAuth();
   const [reviews, setReviews] = useState([]);
   const [sort, setSort] = useState("recent");
 
   const load = () => getMyReviews().then(setReviews);
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (user) load(); }, [user]);
 
   async function handleDelete(reviewId) {
     if (!confirm("Delete this review? Its photos, comments, and reactions go too.")) return;
@@ -29,12 +32,14 @@ export default function MyReviewsPage() {
       : new Date(b.created_at) - new Date(a.created_at)
   );
 
+  if (!user) return loading ? <p>Loading...</p> : <SignInPrompt action="see your reviews" />;
+
   return (
     <div>
       <div className="mb-4 flex items-end justify-between">
         <div>
           <h1 className="text-3xl">My Reviews</h1>
-          <p className="text-gray-500">{reviews.length} reviews by @{CURRENT_USER}</p>
+          <p className="text-gray-500">{reviews.length} reviews by @{user.username}</p>
         </div>
         <select value={sort} onChange={(e) => setSort(e.target.value)}
           className="rounded-lg border border-gray-300 bg-white px-4 py-2 font-bold">
