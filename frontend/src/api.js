@@ -1,9 +1,6 @@
 // every call to the fastapi backend goes through this file
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
-// placeholder until google oauth: the backend also treats everyone as this user
-export const CURRENT_USER = "ahoosman";
-
 // google sign-in token, kept in localStorage so a refresh doesn't sign you out
 let token = localStorage.getItem("token");
 let onSignedOut = () => {};
