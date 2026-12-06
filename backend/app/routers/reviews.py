@@ -159,7 +159,7 @@ def delete_review(review_id: int, user=Depends(get_current_user), db=Depends(get
 def add_photos(review_id: int, files: list[UploadFile] = File(...), 
                user=Depends(get_current_user), db=Depends(get_db)):
     # review form: upload photo(s) to the bucket, then save paths in the photo table
-    review = to_dict(db.execute(text("SELECT username FROM"
+    review = to_dict(db.execute(text("SELECT username FROM "
     "Review WHERE review_id = :id"), {"id": review_id}))
     if review is None or review["username"] != user:
         raise HTTPException(404, "review not found or not yours")
@@ -183,7 +183,7 @@ def add_photos(review_id: int, files: list[UploadFile] = File(...),
 
     uploaded, photos = [], []
     try: 
-        for data, content_type in checked:
+        for _, data, content_type in checked:
             filepath = save_photo(review_id, data, content_type)
             uploaded.append(filepath)
             result = db.execute(text("INSERT INTO Photo (review_id, filepath) VALUES (:id, :filepath)"),
