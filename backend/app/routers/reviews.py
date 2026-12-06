@@ -197,14 +197,13 @@ def add_photos(review_id: int, files: list[UploadFile] = File(...),
 @router.delete("/photos/{photo_id}")
 def delete_photo(photo_id: int, user=Depends(get_current_user), db=Depends(get_db)):
     # edit page: remove one photo. the join makes sure the review is yours.
-    # todo: also delete the file from the cloud storage bucket
-    result = db.execute(text("""
-        DELETE p FROM Photo p
+    photo = to_dict(db.execute(text("""SELECT p.filepath FROM Photo p
         JOIN Review r ON p.review_id = r.review_id
-        WHERE p.photo_id = :id AND r.username = :user
-    """), {"id": photo_id, "user": user})
-    if result.rowcount == 0:
+        WHERE p.photo_id = :id AND r.username = :user"""), {"id": photo_id, "user": user}))
+    if photo is None:
         raise HTTPException(404, "photo not found or not yours")
+    db.execute(text("DELETE FROM Photo WHERE photo_id = :id"), {"id": photo_id})
+    delete_photo_files([photo["filepath"]])
     return {"ok": True}
 
 
