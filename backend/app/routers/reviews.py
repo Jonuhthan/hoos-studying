@@ -155,6 +155,44 @@ def delete_review(review_id: int, user=Depends(get_current_user), db=Depends(get
     delete_photo_files(paths)
     return {"ok": True}
 
+@router.post("/reviews/{review_id}/photos", status_code=201)
+def add_photos(review_id: int, files: list[UploadFile] = File(...), 
+               user=Depends(get_current_user), db=Depends(get_db)):
+    # review form: upload photo(s) to the bucket, then save paths in the photo table
+    review = to_dict(db.execute(text("SELECT username FROM"
+    "Review WHERE review_id = :id"), {"id": review_id}))
+    if review is None or review["username"] != user:
+        raise HTTPException(404, "review not found or not yours")
+
+    existing = db.execute(text("SELECT COUNT(*) FROM Photo Where review_id = :id"), 
+                          {"id": review_id}).scalar()
+    if existing  + len(files) > MAX_PER_REVIEW:
+        raise HTTPException(400, f"max {MAX_PER_REVIEW} photos per review")
+
+    # check files before uploading, one bad file -> whole batch rejected
+    checked = []
+    for f in files:
+        if f.content_type not in ALLOWED_TYPES:
+            raise HTTPException(400, f"file {f.filename} has unsupported type {f.content_type}")
+        data = f.file.read(MAX_BYTES + 1)
+        if not data:
+            raise HTTPException(400, f"file {f.filename} is empty")
+        if len(data) > MAX_BYTES:
+            raise HTTPException(400, f"file {f.filename} exceeds {MAX_BYTES} bytes")
+        checked.append((f.filename, data, f.content_type))
+
+    uploaded, photos = [], []
+    try: 
+        for data, content_type in checked:
+            filepath = save_photo(review_id, data, content_type)
+            uploaded.append(filepath)
+            result = db.execute(text("INSERT INTO Photo (review_id, filepath) VALUES (:id, :filepath)"),
+                                {"id": review_id, "filepath": filepath})
+            photos.append({"photo_id": result.lastrowid, "filepath": filepath})
+    except Exception:
+        delete_photo_files(uploaded)
+        raise HTTPException(500, "failed to save photo(s)")
+    return photos
 
 @router.delete("/photos/{photo_id}")
 def delete_photo(photo_id: int, user=Depends(get_current_user), db=Depends(get_db)):
