@@ -143,11 +143,16 @@ def update_review(review_id: int, body: ReviewScores, user=Depends(get_current_u
 @router.delete("/reviews/{review_id}")
 def delete_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
     # my reviews page: delete. cascades to photos, comments, and reactions
+    # grab photo paths first so their files can be removed form the bucket too
+    paths = [p["filepath"] for p in to_dicts(db.execute(text(
+        "SELECT filepath FROM Photo WHERE review_id = :id"
+    ), {"id": review_id}))]
     result = db.execute(text(
         "DELETE FROM Review WHERE review_id = :id AND username = :user"
     ), {"id": review_id, "user": user})
     if result.rowcount == 0:
         raise HTTPException(404, "review not found or not yours")
+    delete_photo_files(paths)
     return {"ok": True}
 
 
