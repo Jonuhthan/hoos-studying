@@ -82,7 +82,8 @@ export default function ProfilePage() {
         </label>
       </div>
       <div className="mt-16 flex items-center justify-end gap-4">
-        <button type="button" onClick={handleDelete} className="mr-auto font-bold text-red-700 hover:underline">
+        <button type="button" onClick={handleDelete}
+          className="mr-auto rounded border border-red-700 bg-red-700 px-12 py-1 text-lg text-white">
           Delete account
         </button>
         <span className="text-gray-600">{message}</span>
