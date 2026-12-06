@@ -67,25 +67,52 @@ def get_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db
     return review
 
 
+def _next_spot_id(db):
+    # both spot tables share one id range, so take the next id across both
+    return db.execute(text("SELECT COALESCE(MAX(spot_id), 0) + 1 FROM All_Spots")).scalar()
+
+
 @router.post("/reviews", status_code=201)
 def create_review(body: ReviewCreate, user=Depends(get_current_user), db=Depends(get_db)):
-    # find the indoor spot for this building + room, or make one
-    spot = to_dict(db.execute(text("""
-        SELECT spot_id FROM Indoor_Spot
-        WHERE building_id = :building_id AND room_number = :room_number
-    """), {"building_id": body.building_id, "room_number": body.room_number}))
+    if body.spot_id is not None:
+        # reviewing a spot that already exists (indoor or outdoor)
+        spot = to_dict(db.execute(text("SELECT spot_id FROM All_Spots WHERE spot_id = :id"),
+                                  {"id": body.spot_id}))
+        if spot is None:
+            raise HTTPException(404, "spot not found")
+        spot_id = body.spot_id
 
-    if spot is None:
-        # both spot tables share one id range, so take the next id across both
-        next_id = db.execute(text("SELECT COALESCE(MAX(spot_id), 0) + 1 FROM All_Spots")).scalar()
-        db.execute(text("""
-            INSERT INTO Indoor_Spot (spot_id, name, building_id, room_number)
-            VALUES (:spot_id, :name, :building_id, :room_number)
-        """), {"spot_id": next_id, "name": body.spot_name,
-               "building_id": body.building_id, "room_number": body.room_number})
-        spot_id = next_id
+    elif body.building_id is not None:
+        # indoor: the room has to exist, then find its spot or make one
+        room = to_dict(db.execute(text("""
+            SELECT room_number FROM Room
+            WHERE building_id = :building_id AND room_number = :room_number
+        """), {"building_id": body.building_id, "room_number": body.room_number}))
+        if room is None:
+            raise HTTPException(404, "room not found")
+
+        spot = to_dict(db.execute(text("""
+            SELECT spot_id FROM Indoor_Spot
+            WHERE building_id = :building_id AND room_number = :room_number
+        """), {"building_id": body.building_id, "room_number": body.room_number}))
+        if spot is None:
+            spot_id = _next_spot_id(db)
+            db.execute(text("""
+                INSERT INTO Indoor_Spot (spot_id, name, building_id, room_number)
+                VALUES (:spot_id, :name, :building_id, :room_number)
+            """), {"spot_id": spot_id, "name": body.spot_name,
+                   "building_id": body.building_id, "room_number": body.room_number})
+        else:
+            spot_id = spot["spot_id"]
+
     else:
-        spot_id = spot["spot_id"]
+        # outdoor: a new spot where the user dropped a pin on the map
+        spot_id = _next_spot_id(db)
+        db.execute(text("""
+            INSERT INTO Outdoor_Spot (spot_id, name, latitude, longitude)
+            VALUES (:spot_id, :name, :latitude, :longitude)
+        """), {"spot_id": spot_id, "name": body.spot_name,
+               "latitude": round(body.latitude, 6), "longitude": round(body.longitude, 6)})
 
     # add the review itself; review_id and created_at are automatic
     result = db.execute(text("""
@@ -93,7 +120,7 @@ def create_review(body: ReviewCreate, user=Depends(get_current_user), db=Depends
                             quietness_score, spaciousness_score, text_body)
         VALUES (:user, :spot_id, :wifi_score, :outlet_score, :comfort_score,
                 :quietness_score, :spaciousness_score, :text_body)
-    """), {"user": user, "spot_id": spot_id, **body.model_dump(exclude={"building_id", "room_number", "spot_name"})})
+    """), {"user": user, "spot_id": spot_id, **body.model_dump(include=set(ReviewScores.model_fields))})
     return {"review_id": result.lastrowid, "spot_id": spot_id}
 
 
