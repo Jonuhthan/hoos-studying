@@ -90,19 +90,32 @@ def create_review(body: ReviewCreate, user=Depends(get_current_user), db=Depends
             WHERE building_id = :building_id AND room_number = :room_number
         """), {"building_id": body.building_id, "room_number": body.room_number}))
         if room is None:
-            raise HTTPException(404, "room not found")
+            if body.floor is None:
+                raise HTTPException(404, "room not found")
+            building = to_dict(db.execute(text("SELECT building_id FROM Building WHERE building_id = :id"),
+                                          {"id": body.building_id}))
+            if building is None:
+                raise HTTPException(404, "building not found")
+            # if someone adds the same room at the same moment, keep theirs
+            db.execute(text("""
+                INSERT IGNORE INTO Room (building_id, room_number, floor)
+                VALUES (:building_id, :room_number, :floor)
+            """), {"building_id": body.building_id, "room_number": body.room_number, "floor": body.floor})
+            room = {"room_number": body.room_number}
 
+        # use the room number as stored
+        room_number = room["room_number"]
         spot = to_dict(db.execute(text("""
             SELECT spot_id FROM Indoor_Spot
             WHERE building_id = :building_id AND room_number = :room_number
-        """), {"building_id": body.building_id, "room_number": body.room_number}))
+        """), {"building_id": body.building_id, "room_number": room_number}))
         if spot is None:
             spot_id = _next_spot_id(db)
             db.execute(text("""
                 INSERT INTO Indoor_Spot (spot_id, name, building_id, room_number)
                 VALUES (:spot_id, :name, :building_id, :room_number)
             """), {"spot_id": spot_id, "name": body.spot_name,
-                   "building_id": body.building_id, "room_number": body.room_number})
+                   "building_id": body.building_id, "room_number": room_number})
         else:
             spot_id = spot["spot_id"]
 
