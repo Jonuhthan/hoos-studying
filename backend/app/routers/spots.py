@@ -43,8 +43,8 @@ def list_spots(
                ROUND(AVG(r.spaciousness_score), 1) AS avg_space,
                ROUND(AVG(r.quietness_score), 1)    AS avg_quiet,
                COUNT(r.review_id) AS num_reviews, 
-               (SELECT p.filepath FROM photo p
-                JOIN review pr ON p.review_id = pr.review_id
+               (SELECT p.filepath FROM Photo p
+                JOIN Review pr ON p.review_id = pr.review_id
                 WHERE pr.spot_id = s.spot_id
                 ORDER BY p.photo_id DESC LIMIT 1) AS thumbnail
         FROM All_Spots s
