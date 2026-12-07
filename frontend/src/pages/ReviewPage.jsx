@@ -1,7 +1,9 @@
 // one review: scores, text, photos, thumbs up/down, and comments
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { addComment, getReview, removeReaction, setReaction } from "../api.js";
+import {
+  addComment, getReview, removeCommentReaction, removeReaction, setCommentReaction, setReaction,
+} from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { timeAgo } from "../utils.js";
 import Stars from "../components/Stars.jsx";
@@ -24,6 +26,17 @@ export default function ReviewPage() {
     try {
       if (review.my_reaction === isPositive) await removeReaction(reviewId);
       else await setReaction(reviewId, isPositive);
+      load();
+    } catch (err) {
+      alert("Couldn't save your reaction (is the backend running?)");
+    }
+  }
+
+  // same toggle as above, but for one comment
+  async function reactToComment(comment, isPositive) {
+    try {
+      if (comment.my_reaction === isPositive) await removeCommentReaction(reviewId, comment.comment_num);
+      else await setCommentReaction(reviewId, comment.comment_num, isPositive);
       load();
     } catch (err) {
       alert("Couldn't save your reaction (is the backend running?)");
@@ -114,7 +127,16 @@ export default function ReviewPage() {
                 <span className="text-sm font-bold">{c.username}</span>
               </div>
               <p className="mt-1">{c.text_body}</p>
-              <p className="text-right text-sm text-gray-500">👍 {c.num_up} 👎 {c.num_down}</p>
+              <div className="flex justify-end gap-3 text-sm text-gray-500">
+                <button disabled={!user} title={user ? "" : "Sign in to react"} onClick={() => reactToComment(c, true)}
+                  className={c.my_reaction === true ? "font-bold text-navy" : ""}>
+                  👍 {c.num_up}
+                </button>
+                <button disabled={!user} title={user ? "" : "Sign in to react"} onClick={() => reactToComment(c, false)}
+                  className={c.my_reaction === false ? "font-bold text-navy" : ""}>
+                  👎 {c.num_down}
+                </button>
+              </div>
             </div>
           ))}
         </div>
