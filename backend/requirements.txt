@@ -4,5 +4,7 @@ sqlalchemy
 pymysql
 cryptography
 python-dotenv
+google-auth
+requests
 python-multipart
 google-cloud-storage

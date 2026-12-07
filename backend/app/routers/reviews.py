@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import text
 
-from app.auth import get_current_user
+from app.auth import get_current_user, get_optional_user
 from app.database import get_db, to_dict, to_dicts
 from app.schemas import CommentCreate, Reaction, ReviewCreate, ReviewScores
 from app.photos import ALLOWED_TYPES, MAX_BYTES, MAX_PER_REVIEW, delete_photo_files, save_photo
@@ -25,7 +25,7 @@ def latest_reviews(limit: int = 3, db=Depends(get_db)):
 
 
 @router.get("/reviews/{review_id}")
-def get_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
+def get_review(review_id: int, user=Depends(get_optional_user), db=Depends(get_db)):
     # review page: scores, text, thumbs counts, photos, and comments
     review = to_dict(db.execute(text("""
         SELECT r.review_id, r.username, r.spot_id, s.name AS spot_name,
@@ -43,8 +43,8 @@ def get_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db
     if review is None:
         raise HTTPException(404, "review not found")
 
-    # the logged-in user's own reaction, if any
-    mine = to_dict(db.execute(text("""
+    # the logged-in user's own reaction, if any (visitors have none)
+    mine = user and to_dict(db.execute(text("""
         SELECT is_positive FROM Review_Endorsement
         WHERE username = :user AND review_id = :id
     """), {"user": user, "id": review_id}))

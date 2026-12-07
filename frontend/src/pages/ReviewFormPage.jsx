@@ -8,8 +8,10 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import {
   createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview, uploadPhotos,
 } from "../api.js";
+import { useAuth } from "../auth.jsx";
 import PhotoTile from "../components/PhotoTile.jsx";
 import StarInput from "../components/StarInput.jsx";
+import { SignInPrompt } from "../components/SignIn.jsx";
 
 const SCORE_FIELDS = [
   ["wifi_score", "Wi-Fi Quality"],
@@ -25,6 +27,7 @@ export default function ReviewFormPage() {
   const { reviewId } = useParams(); // only set when editing
   const isEditing = Boolean(reviewId);
   const navigate = useNavigate();
+  const { user, loading } = useAuth();
   const [params] = useSearchParams();
   const existingSpotId = params.get("spot");
   const pinLat = params.get("lat");
@@ -119,6 +122,8 @@ export default function ReviewFormPage() {
   const addFiles = (fileList) => setNewFiles([...newFiles, ...Array.from(fileList)].slice(0, 10));
 
   const inputClass = "w-full border border-gray-500 bg-white px-3 py-2 text-lg";
+
+  if (!user) return loading ? <p>Loading...</p> : <SignInPrompt action="write a review" />;
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-10 md:grid-cols-2">
