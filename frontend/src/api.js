@@ -4,10 +4,16 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 // placeholder until google oauth: the backend also treats everyone as this user
 export const CURRENT_USER = "ahoosman";
 
+// public address of the photo bucket, filepath appended
+const PHOTO_BASE_URL = import.meta.env.VITE_PHOTO_BASE_URL || "";
+
 // sends a request and returns the json, or throws if the server says no
 async function request(path, options = {}) {
+  // file uploads (FormData) must not get a json content type: the browser
+  // sets the multipart one itself, including the boundary between files
+  const isUpload = options.body instanceof FormData;
   const res = await fetch(API_URL + path, {
-    headers: { "Content-Type": "application/json" },
+    headers: isUpload ? {} : { "Content-Type": "application/json" },
     ...options,
   });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
