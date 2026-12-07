@@ -6,8 +6,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview,
+  createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview, uploadPhotos,
 } from "../api.js";
+import PhotoTile from "../components/PhotoTile.jsx";
 import StarInput from "../components/StarInput.jsx";
 
 const SCORE_FIELDS = [
