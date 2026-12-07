@@ -71,7 +71,7 @@ export default function ListPage() {
           <div className="space-y-4">
             {spots.map((spot) => (
               <div key={spot.spot_id} className="flex gap-6 rounded-3xl border border-gray-300 bg-white p-5">
-                <PhotoTile />
+                <PhotoTile filepath={spot.thumbnail} />
                 <div className="flex-1">
                   <h3 className="text-2xl font-bold text-navy">{spot.name}</h3>
                   <p className="mb-2 text-gray-500">
