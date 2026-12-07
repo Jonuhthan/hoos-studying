@@ -41,6 +41,15 @@ export const createReview = (review) => send("POST", "/reviews", review);
 export const updateReview = (reviewId, review) => send("PUT", `/reviews/${reviewId}`, review);
 export const deleteReview = (reviewId) => send("DELETE", `/reviews/${reviewId}`);
 export const deletePhoto = (photoId) => send("DELETE", `/photos/${photoId}`);
+
+export function uploadPhotos(reviewId, files) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  return request(`/reviews/${reviewId}/photos`, { method: "POST", body: form });
+}
+// full image url for a Photo.filepath, or null if there's no photo
+export const photoUrl = (filepath) => (filepath && PHOTO_BASE_URL ? `${PHOTO_BASE_URL}/${filepath}` : null);
+
 export const setReaction = (reviewId, isPositive) =>
   send("PUT", `/reviews/${reviewId}/reaction`, { is_positive: isPositive });
 export const removeReaction = (reviewId) => send("DELETE", `/reviews/${reviewId}/reaction`);
