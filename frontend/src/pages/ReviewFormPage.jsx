@@ -74,12 +74,13 @@ export default function ReviewFormPage() {
 
   const allRated = Object.values(scores).every((s) => s > 0);
 
-  async function handleSubmit(e) {
+    async function handleSubmit(e) {
     e.preventDefault();
+    let savedId;
     try {
       if (isEditing) {
         await updateReview(reviewId, { ...scores, text_body: text });
-        navigate(`/reviews/${reviewId}`);
+        savedId = reviewId;
       } else {
         // where the review is: exactly one of these, matching ReviewCreate on the backend
         const location = {
@@ -87,13 +88,22 @@ export default function ReviewFormPage() {
           outdoor: { spot_name: spotName, latitude: Number(pinLat), longitude: Number(pinLng) },
           indoor: { spot_name: spotName, building_id: Number(buildingId), room_number: roomNumber },
         }[mode];
-        const { review_id } = await createReview({ ...scores, text_body: text, ...location });
-        // todo: upload newFiles to cloud storage, then save their paths in the photo table
-        navigate(`/reviews/${review_id}`);
+        ({ review_id: savedId } = await createReview({ ...scores, text_body: text, ...location }));
       }
     } catch (err) {
       alert("Couldn't save the review (is the backend running?)");
+      return;
     }
+
+    // the review is saved; now send any new photos to the bucket (the backend records them)
+    if (newFiles.length > 0) {
+      try {
+        await uploadPhotos(savedId, newFiles);
+      } catch (err) {
+        alert(`The review was saved, but the photos couldn't be uploaded.\n${err.message}`);
+      }
+    }
+    navigate(`/reviews/${savedId}`);
   }
 
   async function handleDeletePhoto(photoId) {
