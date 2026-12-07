@@ -2,7 +2,7 @@
 # pydantic checks types and ranges before any sql runs
 from typing import Optional
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 # matches the 0-5 check constraints on the review table
 Score = Field(ge=0, le=5)
@@ -25,11 +25,22 @@ class ReviewCreate(ReviewScores):
     spot_id: Optional[int] = None
     building_id: Optional[int] = None
     room_number: Optional[str] = Field(default=None, max_length=10)
+    # only used when room_number isn't in the building yet: the floor to create it on
+    floor: Optional[str] = Field(default=None, max_length=10)
     # roughly the area around grounds, so pins can't be dropped somewhere random
     latitude: Optional[float] = Field(default=None, ge=38.015, le=38.065)
     longitude: Optional[float] = Field(default=None, ge=-78.535, le=-78.485)
     # name for a new spot (not needed when reviewing an existing one)
     spot_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("room_number", "floor", mode="before")
+    @classmethod
+    def trim(cls, v):
+        # stray spaces would make "101 " a different room from "101"; blank becomes none
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
 
     @model_validator(mode="after")
     def one_location(self):
