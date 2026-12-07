@@ -116,6 +116,15 @@ def get_spot(spot_id: int, db=Depends(get_db)):
         GROUP BY r.review_id
         ORDER BY r.created_at DESC
     """), {"id": spot_id}))
+
+    spot["photos"] = to_dicts(db.execute(text("""
+        SELECT p.photo_id, p.filepath, p.review_id
+        FROM Photo p
+        JOIN Review r ON p.review_id = r.review_id
+        WHERE r.spot_id = :id
+        ORDER BY p.photo_id DESC
+    """), {"id": spot_id}))
+
     return spot
 
 
