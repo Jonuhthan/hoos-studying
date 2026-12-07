@@ -71,6 +71,10 @@ export const setReaction = (reviewId, isPositive) =>
 export const removeReaction = (reviewId) => send("DELETE", `/reviews/${reviewId}/reaction`);
 export const addComment = (reviewId, text) =>
   send("POST", `/reviews/${reviewId}/comments`, { text_body: text });
+export const setCommentReaction = (reviewId, commentNum, isPositive) =>
+  send("PUT", `/reviews/${reviewId}/comments/${commentNum}/reaction`, { is_positive: isPositive });
+export const removeCommentReaction = (reviewId, commentNum) =>
+  send("DELETE", `/reviews/${reviewId}/comments/${commentNum}/reaction`);
 
 // ---- logged-in user ----
 export const getProfile = () => get("/me");

@@ -57,14 +57,17 @@ def get_review(review_id: int, user=Depends(get_optional_user), db=Depends(get_d
     review["comments"] = to_dicts(db.execute(text("""
         SELECT c.comment_num, c.username, c.text_body, c.created_at,
                SUM(CASE WHEN e.is_positive = TRUE  THEN 1 ELSE 0 END) AS num_up,
-               SUM(CASE WHEN e.is_positive = FALSE THEN 1 ELSE 0 END) AS num_down
+               SUM(CASE WHEN e.is_positive = FALSE THEN 1 ELSE 0 END) AS num_down,
+               MAX(CASE WHEN e.username = :user THEN e.is_positive END) AS my_reaction
         FROM Comment c
         LEFT JOIN Comment_Endorsement e
                ON c.review_id = e.review_id AND c.comment_num = e.comment_num
         WHERE c.review_id = :id
         GROUP BY c.review_id, c.comment_num
         ORDER BY c.comment_num
-    """), {"id": review_id}))
+    """), {"id": review_id, "user": user}))
+    for c in review["comments"]:
+        c["my_reaction"] = None if c["my_reaction"] is None else bool(c["my_reaction"])
     return review
 
 
@@ -247,4 +250,27 @@ def add_comment(review_id: int, body: CommentCreate, user=Depends(get_current_us
         INSERT INTO Comment (review_id, username, text_body)
         VALUES (:id, :user, :text_body)
     """), {"id": review_id, "user": user, "text_body": body.text_body})
+    return {"ok": True}
+
+
+@router.put("/reviews/{review_id}/comments/{comment_num}/reaction")
+def set_comment_reaction(review_id: int, comment_num: int, body: Reaction,
+                         user=Depends(get_current_user), db=Depends(get_db)):
+    # thumbs up/down on a comment: insert, or flip it if one already exists
+    db.execute(text("""
+        INSERT INTO Comment_Endorsement (username, review_id, comment_num, is_positive)
+        VALUES (:user, :id, :num, :is_positive)
+        ON DUPLICATE KEY UPDATE is_positive = :is_positive
+    """), {"user": user, "id": review_id, "num": comment_num, "is_positive": body.is_positive})
+    return {"ok": True}
+
+
+@router.delete("/reviews/{review_id}/comments/{comment_num}/reaction")
+def remove_comment_reaction(review_id: int, comment_num: int,
+                            user=Depends(get_current_user), db=Depends(get_db)):
+    # take back your thumbs up/down on a comment
+    db.execute(text("""
+        DELETE FROM Comment_Endorsement
+        WHERE username = :user AND review_id = :id AND comment_num = :num
+    """), {"user": user, "id": review_id, "num": comment_num})
     return {"ok": True}
