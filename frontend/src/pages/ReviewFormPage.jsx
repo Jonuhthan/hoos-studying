@@ -2,13 +2,14 @@
 // the url determines which version of the form we are accessing:
 //   /reviews/new?spot=ID          review a spot that already exists
 //   /reviews/new?lat=..&lng=..    new outdoor spot from a pin dropped on the map
-//   /reviews/new                  indoor spot: pick a building and room
+//   /reviews/new                  indoor spot: pick a building, then pick or type a room
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview, uploadPhotos,
 } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import Combobox from "../components/Combobox.jsx";
 import PhotoTile from "../components/PhotoTile.jsx";
 import StarInput from "../components/StarInput.jsx";
 import { SignInPrompt } from "../components/SignIn.jsx";
@@ -39,8 +40,10 @@ export default function ReviewFormPage() {
   // create only: where the spot is
   const [buildings, setBuildings] = useState([]);
   const [rooms, setRooms] = useState([]);
-  const [buildingId, setBuildingId] = useState("");
-  const [roomNumber, setRoomNumber] = useState("");
+  const [buildingText, setBuildingText] = useState("");
+  const [buildingId, setBuildingId] = useState(""); // only set once a building is picked from the list
+  const [roomNumber, setRoomNumber] = useState(""); // what is typed in the room box
+  const [floor, setFloor] = useState(""); // only asked for when the room is new
   const [spotName, setSpotName] = useState("");
   // edit / existing spot: the title shown instead of the location inputs
   const [title, setTitle] = useState("");
@@ -73,7 +76,13 @@ export default function ReviewFormPage() {
   useEffect(() => {
     if (buildingId) getRooms(buildingId).then(setRooms);
     setRoomNumber("");
+    setFloor("");
   }, [buildingId]);
+
+  // a room is new when what was typed isn't one of the building's rooms
+  const typedRoom = roomNumber.trim();
+  const isNewRoom = Boolean(typedRoom) && !rooms.some((r) => r.room_number.toLowerCase() === typedRoom.toLowerCase());
+  const locationReady = mode !== "indoor" || (buildingId !== "" && typedRoom !== "" && (!isNewRoom || floor.trim() !== ""));
 
   const allRated = Object.values(scores).every((s) => s > 0);
 
@@ -89,7 +98,10 @@ export default function ReviewFormPage() {
         const location = {
           existing: { spot_id: Number(existingSpotId) },
           outdoor: { spot_name: spotName, latitude: Number(pinLat), longitude: Number(pinLng) },
-          indoor: { spot_name: spotName, building_id: Number(buildingId), room_number: roomNumber },
+          indoor: {
+            spot_name: spotName, building_id: Number(buildingId), room_number: typedRoom,
+            ...(isNewRoom && { floor: floor.trim() }),
+          },
         }[mode];
         ({ review_id: savedId } = await createReview({ ...scores, text_body: text, ...location }));
       }
@@ -147,17 +159,24 @@ export default function ReviewFormPage() {
             <input required value={spotName} onChange={(e) => setSpotName(e.target.value)}
               placeholder="Enter location title…" className={`${inputClass} italic`} />
             <div className="grid grid-cols-2 gap-3">
-              <select required value={buildingId} onChange={(e) => setBuildingId(e.target.value)} className={inputClass}>
-                <option value="">Building…</option>
-                {buildings.map((b) => <option key={b.building_id} value={b.building_id}>{b.name}</option>)}
-              </select>
-              <select required value={roomNumber} onChange={(e) => setRoomNumber(e.target.value)} className={inputClass}>
-                <option value="">Room…</option>
-                {rooms.map((r) => (
-                  <option key={r.room_number} value={r.room_number}>Floor {r.floor} · {r.room_number}</option>
-                ))}
-              </select>
+              <Combobox className={inputClass} placeholder="Building…" text={buildingText}
+                items={buildings.map((b) => ({ key: b.building_id, label: b.name, search: b.name }))}
+                onText={(t) => { setBuildingText(t); setBuildingId(""); }}
+                onPick={(i) => { setBuildingText(i.label); setBuildingId(i.key); }} />
+              <Combobox className={inputClass} placeholder="Room…" text={roomNumber} maxLength={10}
+                disabled={buildingId === ""}
+                items={rooms.map((r) => ({ key: r.room_number, label: `Floor ${r.floor} · ${r.room_number}`, search: r.room_number }))}
+                onText={setRoomNumber}
+                onPick={(i) => setRoomNumber(i.key)}
+                newLabel={(t) => `Add new room "${t}"`} />
             </div>
+            {isNewRoom && (
+              <input required value={floor} onChange={(e) => setFloor(e.target.value)} maxLength={10}
+                placeholder={`Which floor is room ${typedRoom} on?`} className={inputClass} />
+            )}
+            {buildingText && buildingId === "" && (
+              <p className="text-sm text-gray-600">Pick a building from the list.</p>
+            )}
             <p className="text-sm text-gray-600">
               Studying outside? <Link to="/" className="text-orange underline">Drop a pin on the map</Link> instead.
             </p>
@@ -201,11 +220,12 @@ export default function ReviewFormPage() {
           </p>
         )}
 
-        <button disabled={!allRated}
+        <button disabled={!allRated || !locationReady}
           className="w-full rounded-lg bg-orange py-3 text-lg font-bold text-white disabled:opacity-50">
           {isEditing ? "Save Changes" : "Create Review"}
         </button>
         {!allRated && <p className="text-center text-sm text-gray-500">Rate all five categories to submit.</p>}
+        {allRated && !locationReady && <p className="text-center text-sm text-gray-500">Pick a building and a room to submit.</p>}
       </section>
     </form>
   );
