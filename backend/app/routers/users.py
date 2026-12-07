@@ -4,6 +4,7 @@ from sqlalchemy import text
 
 from app.auth import get_current_user
 from app.database import get_db, to_dict, to_dicts
+from app.photos import delete_photo_files
 from app.schemas import ProfileUpdate
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -36,8 +37,15 @@ def update_profile(body: ProfileUpdate, user=Depends(get_current_user), db=Depen
 
 @router.delete("")
 def delete_account(user=Depends(get_current_user), db=Depends(get_db)):
+    # grab their photo paths first so the files can be removed from the bucket too
+    paths = [p["filepath"] for p in to_dicts(db.execute(text("""
+        SELECT p.filepath FROM Photo p
+        JOIN Review r ON p.review_id = r.review_id
+        WHERE r.username = :user
+    """), {"user": user}))]
     # the foreign keys cascade, so their reviews, comments, and reactions go too
     db.execute(text("DELETE FROM User WHERE username = :user"), {"user": user})
+    delete_photo_files(paths)
     return {"ok": True}
 
 
