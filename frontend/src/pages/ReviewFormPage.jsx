@@ -192,7 +192,7 @@ export default function ReviewFormPage() {
         </label>
         {newFiles.length > 0 && (
           <p className="text-sm text-gray-600">
-            Selected: {newFiles.map((f) => f.name).join(", ")} (uploads aren't hooked up yet)
+            Selected: {newFiles.map((f) => f.name).join(", ")} (uploaded when you save)
           </p>
         )}
 
