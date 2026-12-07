@@ -175,7 +175,7 @@ export default function ReviewFormPage() {
         {/* saved photos (edit only), each with an x to delete it */}
         {photos.map((p) => (
           <div key={p.photo_id} className="flex items-center justify-between border border-gray-500 bg-white px-4 py-3">
-            <span className="text-lg">{p.filepath.split("/").pop()}</span>
+            <PhotoTile filepath={p.filepath} className="h-16 w-24" />
             <button type="button" onClick={() => handleDeletePhoto(p.photo_id)} className="text-2xl">✕</button>
           </div>
         ))}
@@ -188,7 +188,7 @@ export default function ReviewFormPage() {
           <span className="text-4xl">⬆</span>
           <span>Drag and drop files here, or click to select files</span>
           <span className="text-sm text-gray-500">(Up to 10 photos, 8 MB each)</span>
-          <input type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => addFiles(e.target.files)} />
         </label>
         {newFiles.length > 0 && (
           <p className="text-sm text-gray-600">
