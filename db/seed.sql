@@ -281,12 +281,6 @@ INSERT INTO Review (review_id, username, spot_id, wifi_score, outlet_score, comf
 INSERT INTO Comment (review_id, username, text_body) VALUES
 (1, 'jonhaolam', 'I disagree with this review, the lighting in the room is so bad, it feels like I''m in a hospital. Also half the outlets don''t even work.');
 
--- photo files would live in a cloud storage bucket; these are just paths
-INSERT INTO Photo (review_id, filepath) VALUES
-(1, 'reviews/1/IMG_7847.png'),
-(1, 'reviews/1/IMG_7848.png'),
-(1, 'reviews/1/IMG_7849.png');
-
 -- nobody endorses their own review or comment
 INSERT INTO Review_Endorsement (username, review_id, is_positive) VALUES
 ('jonhaolam', 1, FALSE),
