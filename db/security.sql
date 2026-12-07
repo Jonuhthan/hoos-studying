@@ -39,7 +39,7 @@ GRANT SELECT ON `studyspot-db`.* TO 'readonly';
 GRANT SELECT ON `studyspot-db`.Zip_Code       TO 'app';
 GRANT SELECT ON `studyspot-db`.Building       TO 'app';
 GRANT SELECT ON `studyspot-db`.Building_Hours TO 'app';
-GRANT SELECT ON `studyspot-db`.Room           TO 'app';
+GRANT SELECT, INSERT ON `studyspot-db`.Room TO 'app';   -- insert: users can add a room that has no reviews yet
 GRANT SELECT ON `studyspot-db`.All_Spots      TO 'app';
 
 -- creating a review can add a new spot: an indoor spot by picking a building and room,
