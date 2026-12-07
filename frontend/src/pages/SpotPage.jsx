@@ -6,6 +6,7 @@ import { formatTime, showScore, timeAgo } from "../utils.js";
 import Stars from "../components/Stars.jsx";
 import ScoreLine from "../components/ScoreLine.jsx";
 import Avatar from "../components/Avatar.jsx";
+import PhotoTile from "../components/PhotoTile.jsx";
 
 const DAYS = ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]; // day_of_week 1 = sunday
 
@@ -32,8 +33,18 @@ export default function SpotPage() {
           <span className="text-lg font-bold">{showScore(avg.avg_rating)}</span>
           <span className="text-gray-500">({avg.num_reviews} review{avg.num_reviews === 1 ? "" : "s"})</span>
         </div>
-        <ScoreLine outlets={avg.avg_outlets} wifi={avg.avg_wifi} comfort={avg.avg_comfort}
+                <ScoreLine outlets={avg.avg_outlets} wifi={avg.avg_wifi} comfort={avg.avg_comfort}
           space={avg.avg_space} quiet={avg.avg_quiet} />
+        {spot.photos.length > 0 && (
+          <div className="mt-6 flex gap-3 overflow-x-auto pb-2">
+            {spot.photos.map((p) => (
+              <Link key={p.photo_id} to={`/reviews/${p.review_id}`}>
+                <PhotoTile filepath={p.filepath} />
+              </Link>
+            ))}
+          </div>
+        )}
+          
 
         <div className="mb-3 mt-8 flex items-center justify-between">
           <h2 className="text-2xl">Reviews</h2>
