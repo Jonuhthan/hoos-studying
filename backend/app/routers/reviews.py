@@ -1,10 +1,11 @@
 # endpoints for reviews, plus their photos, reactions, and comments
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import text
 
 from app.auth import get_current_user, get_optional_user
 from app.database import get_db, to_dict, to_dicts
 from app.schemas import CommentCreate, Reaction, ReviewCreate, ReviewScores
+from app.photos import ALLOWED_TYPES, MAX_BYTES, MAX_PER_REVIEW, delete_photo_files, save_photo
 
 router = APIRouter(tags=["reviews"])
 
@@ -142,25 +143,67 @@ def update_review(review_id: int, body: ReviewScores, user=Depends(get_current_u
 @router.delete("/reviews/{review_id}")
 def delete_review(review_id: int, user=Depends(get_current_user), db=Depends(get_db)):
     # my reviews page: delete. cascades to photos, comments, and reactions
+    # grab photo paths first so their files can be removed form the bucket too
+    paths = [p["filepath"] for p in to_dicts(db.execute(text(
+        "SELECT filepath FROM Photo WHERE review_id = :id"
+    ), {"id": review_id}))]
     result = db.execute(text(
         "DELETE FROM Review WHERE review_id = :id AND username = :user"
     ), {"id": review_id, "user": user})
     if result.rowcount == 0:
         raise HTTPException(404, "review not found or not yours")
+    delete_photo_files(paths)
     return {"ok": True}
 
+@router.post("/reviews/{review_id}/photos", status_code=201)
+def add_photos(review_id: int, files: list[UploadFile] = File(...), 
+               user=Depends(get_current_user), db=Depends(get_db)):
+    # review form: upload photo(s) to the bucket, then save paths in the photo table
+    review = to_dict(db.execute(text("SELECT username FROM "
+    "Review WHERE review_id = :id"), {"id": review_id}))
+    if review is None or review["username"] != user:
+        raise HTTPException(404, "review not found or not yours")
+
+    existing = db.execute(text("SELECT COUNT(*) FROM Photo Where review_id = :id"), 
+                          {"id": review_id}).scalar()
+    if existing  + len(files) > MAX_PER_REVIEW:
+        raise HTTPException(400, f"max {MAX_PER_REVIEW} photos per review")
+
+    # check files before uploading, one bad file -> whole batch rejected
+    checked = []
+    for f in files:
+        if f.content_type not in ALLOWED_TYPES:
+            raise HTTPException(400, f"file {f.filename} has unsupported type {f.content_type}")
+        data = f.file.read(MAX_BYTES + 1)
+        if not data:
+            raise HTTPException(400, f"file {f.filename} is empty")
+        if len(data) > MAX_BYTES:
+            raise HTTPException(400, f"file {f.filename} exceeds {MAX_BYTES} bytes")
+        checked.append((f.filename, data, f.content_type))
+
+    uploaded, photos = [], []
+    try: 
+        for _, data, content_type in checked:
+            filepath = save_photo(review_id, data, content_type)
+            uploaded.append(filepath)
+            result = db.execute(text("INSERT INTO Photo (review_id, filepath) VALUES (:id, :filepath)"),
+                                {"id": review_id, "filepath": filepath})
+            photos.append({"photo_id": result.lastrowid, "filepath": filepath})
+    except Exception:
+        delete_photo_files(uploaded)
+        raise HTTPException(500, "failed to save photo(s)")
+    return photos
 
 @router.delete("/photos/{photo_id}")
 def delete_photo(photo_id: int, user=Depends(get_current_user), db=Depends(get_db)):
     # edit page: remove one photo. the join makes sure the review is yours.
-    # todo: also delete the file from the cloud storage bucket
-    result = db.execute(text("""
-        DELETE p FROM Photo p
+    photo = to_dict(db.execute(text("""SELECT p.filepath FROM Photo p
         JOIN Review r ON p.review_id = r.review_id
-        WHERE p.photo_id = :id AND r.username = :user
-    """), {"id": photo_id, "user": user})
-    if result.rowcount == 0:
+        WHERE p.photo_id = :id AND r.username = :user"""), {"id": photo_id, "user": user}))
+    if photo is None:
         raise HTTPException(404, "photo not found or not yours")
+    db.execute(text("DELETE FROM Photo WHERE photo_id = :id"), {"id": photo_id})
+    delete_photo_files([photo["filepath"]])
     return {"ok": True}
 
 

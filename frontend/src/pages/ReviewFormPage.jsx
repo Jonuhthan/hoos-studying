@@ -6,9 +6,10 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview,
+  createReview, deletePhoto, getBuildings, getReview, getRooms, getSpot, updateReview, uploadPhotos,
 } from "../api.js";
 import { useAuth } from "../auth.jsx";
+import PhotoTile from "../components/PhotoTile.jsx";
 import StarInput from "../components/StarInput.jsx";
 import { SignInPrompt } from "../components/SignIn.jsx";
 
@@ -76,12 +77,13 @@ export default function ReviewFormPage() {
 
   const allRated = Object.values(scores).every((s) => s > 0);
 
-  async function handleSubmit(e) {
+    async function handleSubmit(e) {
     e.preventDefault();
+    let savedId;
     try {
       if (isEditing) {
         await updateReview(reviewId, { ...scores, text_body: text });
-        navigate(`/reviews/${reviewId}`);
+        savedId = reviewId;
       } else {
         // where the review is: exactly one of these, matching ReviewCreate on the backend
         const location = {
@@ -89,13 +91,22 @@ export default function ReviewFormPage() {
           outdoor: { spot_name: spotName, latitude: Number(pinLat), longitude: Number(pinLng) },
           indoor: { spot_name: spotName, building_id: Number(buildingId), room_number: roomNumber },
         }[mode];
-        const { review_id } = await createReview({ ...scores, text_body: text, ...location });
-        // todo: upload newFiles to cloud storage, then save their paths in the photo table
-        navigate(`/reviews/${review_id}`);
+        ({ review_id: savedId } = await createReview({ ...scores, text_body: text, ...location }));
       }
     } catch (err) {
       alert("Couldn't save the review (is the backend running?)");
+      return;
     }
+
+    // the review is saved; now send any new photos to the bucket (the backend records them)
+    if (newFiles.length > 0) {
+      try {
+        await uploadPhotos(savedId, newFiles);
+      } catch (err) {
+        alert(`The review was saved, but the photos couldn't be uploaded.\n${err.message}`);
+      }
+    }
+    navigate(`/reviews/${savedId}`);
   }
 
   async function handleDeletePhoto(photoId) {
@@ -169,7 +180,7 @@ export default function ReviewFormPage() {
         {/* saved photos (edit only), each with an x to delete it */}
         {photos.map((p) => (
           <div key={p.photo_id} className="flex items-center justify-between border border-gray-500 bg-white px-4 py-3">
-            <span className="text-lg">{p.filepath.split("/").pop()}</span>
+            <PhotoTile filepath={p.filepath} className="h-16 w-24" />
             <button type="button" onClick={() => handleDeletePhoto(p.photo_id)} className="text-2xl">✕</button>
           </div>
         ))}
@@ -182,11 +193,11 @@ export default function ReviewFormPage() {
           <span className="text-4xl">⬆</span>
           <span>Drag and drop files here, or click to select files</span>
           <span className="text-sm text-gray-500">(Up to 10 photos, 8 MB each)</span>
-          <input type="file" accept="image/*" multiple hidden onChange={(e) => addFiles(e.target.files)} />
+          <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(e) => addFiles(e.target.files)} />
         </label>
         {newFiles.length > 0 && (
           <p className="text-sm text-gray-600">
-            Selected: {newFiles.map((f) => f.name).join(", ")} (uploads aren't hooked up yet)
+            Selected: {newFiles.map((f) => f.name).join(", ")} (uploaded when you save)
           </p>
         )}
 

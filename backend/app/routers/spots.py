@@ -42,7 +42,11 @@ def list_spots(
                ROUND(AVG(r.comfort_score), 1)      AS avg_comfort,
                ROUND(AVG(r.spaciousness_score), 1) AS avg_space,
                ROUND(AVG(r.quietness_score), 1)    AS avg_quiet,
-               COUNT(r.review_id) AS num_reviews
+               COUNT(r.review_id) AS num_reviews, 
+               (SELECT p.filepath FROM Photo p
+                JOIN Review pr ON p.review_id = pr.review_id
+                WHERE pr.spot_id = s.spot_id
+                ORDER BY p.photo_id DESC LIMIT 1) AS thumbnail
         FROM All_Spots s
         LEFT JOIN Review r ON s.spot_id = r.spot_id
         LEFT JOIN Building_Hours h
@@ -112,6 +116,15 @@ def get_spot(spot_id: int, db=Depends(get_db)):
         GROUP BY r.review_id
         ORDER BY r.created_at DESC
     """), {"id": spot_id}))
+
+    spot["photos"] = to_dicts(db.execute(text("""
+        SELECT p.photo_id, p.filepath, p.review_id
+        FROM Photo p
+        JOIN Review r ON p.review_id = r.review_id
+        WHERE r.spot_id = :id
+        ORDER BY p.photo_id DESC
+    """), {"id": spot_id}))
+
     return spot
 
 

@@ -15,12 +15,19 @@ export function setToken(newToken) {
 export const handleSignedOut = (callback) => { onSignedOut = callback; };
 export const isSignedIn = () => Boolean(token);
 
+// public address of the photo bucket, filepath appended
+const PHOTO_BASE_URL = import.meta.env.VITE_PHOTO_BASE_URL || "";
+
 // sends a request and returns the json, or throws if the server says no
 async function request(path, options = {}) {
-  const res = await fetch(API_URL + path, {
-    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-    ...options,
-  });
+  // file uploads (FormData) must not get a json content type: the browser
+  // sets the multipart one itself, including the boundary between files
+  const isUpload = options.body instanceof FormData;
+  const headers = {
+    ...(!isUpload && { "Content-Type": "application/json" }),
+    ...(token && { Authorization: `Bearer ${token}` }),
+  };
+  const res = await fetch(API_URL + path, { headers, ...options });
   if (res.status === 401 && token) {
     setToken(null);
     onSignedOut();
@@ -50,6 +57,15 @@ export const createReview = (review) => send("POST", "/reviews", review);
 export const updateReview = (reviewId, review) => send("PUT", `/reviews/${reviewId}`, review);
 export const deleteReview = (reviewId) => send("DELETE", `/reviews/${reviewId}`);
 export const deletePhoto = (photoId) => send("DELETE", `/photos/${photoId}`);
+
+export function uploadPhotos(reviewId, files) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  return request(`/reviews/${reviewId}/photos`, { method: "POST", body: form });
+}
+// full image url for a Photo.filepath, or null if there's no photo
+export const photoUrl = (filepath) => (filepath && PHOTO_BASE_URL ? `${PHOTO_BASE_URL}/${filepath}` : null);
+
 export const setReaction = (reviewId, isPositive) =>
   send("PUT", `/reviews/${reviewId}/reaction`, { is_positive: isPositive });
 export const removeReaction = (reviewId) => send("DELETE", `/reviews/${reviewId}/reaction`);
